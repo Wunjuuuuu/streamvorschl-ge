@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stream-Vorschläge</title>
+  <style>
+    body { font-family: "Inter", sans-serif; margin:0; padding:0; background:#0e0e10; color:#efeff1; }
+    header { background:#18181b; color:#efeff1; padding:22px; font-size:2rem; font-weight:700; box-shadow:0 0 25px rgba(0,0,0,0.6); border-bottom:3px solid #9146ff; }
+    nav { background:#1f1f23; padding:15px; display:flex; gap:25px; border-bottom:2px solid #2c2c30; }
+    nav button { background:none; border:none; color:#adadb8; font-weight:600; cursor:pointer; transition:0.2s; font-size:1rem; }
+    nav button:hover { color:#fff; text-shadow:0 0 10px #9146ff; }
+    .container { padding:40px; max-width:900px; margin:auto; }
+    .hidden { display:none; }
+    form { background:#18181b; padding:25px; border-radius:12px; box-shadow:0 0 20px rgba(0,0,0,0.5); border:1px solid #2c2c30; }
+    input, textarea { width:100%; padding:12px; margin-bottom:15px; border:2px solid #2c2c30; border-radius:8px; background:#0e0e10; color:#fff; transition:0.25s; }
+    input:focus, textarea:focus { border-color:#9146ff; box-shadow:0 0 10px rgba(145,70,255,0.5); outline:none; }
+    button.submit-btn { background:#9146ff; border:none; color:white; padding:12px 20px; border-radius:8px; font-size:1rem; cursor:pointer; transition:0.25s ease; transform:translateY(0); font-weight:600; }
+    button.submit-btn:hover { background:#772ce8; transform:translateY(-3px); box-shadow:0 8px 20px rgba(145,70,255,0.4); }
+    button.submit-btn:active { transform:scale(0.96); box-shadow:0 4px 10px rgba(145,70,255,0.3); }
+    input[type="file"] { background:transparent !important; color:#ccc; padding:0; border:none; }
+    input[type="file"]::-webkit-file-upload-button { background:transparent; border:2px dashed #3a3a3d; color:#adadb8; padding:10px 15px; border-radius:8px; cursor:pointer; transition:0.25s; font-weight:600; }
+    input[type="file"]::-webkit-file-upload-button:hover { border-color:#9146ff; color:#9146ff; text-shadow:0 0 10px #9146ff; }
+    .vorschlag { background:#18181b; padding:20px; border-radius:12px; margin-bottom:20px; box-shadow:0 0 20px rgba(0,0,0,0.5); border:1px solid #2c2c30; }
+    img { max-width:260px; border-radius:10px; margin-top:10px; border:2px solid #2c2c30; }
+    h2 { font-weight:700; margin-bottom:15px; color:#9146ff; text-shadow:0 0 15px rgba(145,70,255,0.4); }
+  </style>
+</head>
+<body>
+<header>Stream-Vorschläge</header>
+<nav>
+  <button onclick="showPage('submit')">Vorschlag einreichen</button>
+  <button onclick="showPage('login')">Streamer Login</button>
+  <button id="acceptedBtn" class="hidden" onclick="zeigeAkzeptierte()">Akzeptierte Vorschläge</button>
+</nav>
+<div class="container">
+  <div id="submit" class="page">
+    <h2>Vorschlag einreichen</h2>
+    <form id="vorschlagForm">
+      <input type="text" id="name" placeholder="Dein Name" required />
+      <textarea id="text" placeholder="Deine Idee" required></textarea>
+      <input type="file" id="bild" accept="image/*" />
+      <button type="submit" class="submit-btn">Absenden</button>
+    </form>
+  </div>
+  <div id="login" class="page hidden">
+    <h2>Streamer Login</h2>
+    <input type="password" id="adminCode" placeholder="Zugangscode" />
+    <button class="submit-btn" onclick="login()">Login</button>
+  </div>
+  <div id="admin" class="page hidden">
+    <h2>Eingereichte Vorschläge</h2>
+    <div id="vorschlaege"></div>
+  </div>
+  <div id="accepted" class="page hidden">
+    <h2>Akzeptierte Vorschläge</h2>
+    <div id="acceptedVorschlaege"></div>
+  </div>
+</div>
+<script>
+const ACCESS_CODE="JJ90";
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');}
+const ladeVorschlaege=()=>JSON.parse(localStorage.getItem('vorschlaege')||"[]");
+const speichereVorschlaege=data=>localStorage.setItem('vorschlaege',JSON.stringify(data));
+document.getElementById('vorschlagForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=document.getElementById('name').value;
+  const text=document.getElementById('text').value;
+  const bildInput=document.getElementById('bild').files[0];
+  let bildData=null;
+  if(bildInput){
+    bildData=await new Promise(resolve=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.readAsDataURL(bildInput);
+    });
+  }
+  const v=ladeVorschlaege();
+  v.push({name,text,bild:bildData});
+  speichereVorschlaege(v);
+  alert('Vorschlag wurde abgesendet!');
+  document.getElementById('vorschlagForm').reset();
+});
+function login(){
+  const code=document.getElementById('adminCode').value;
+  if(code===ACCESS_CODE){
+    showPage('admin');
+    document.getElementById('acceptedBtn').classList.remove('hidden');
+    ladeAdminAnsicht();
+  }else alert('Falscher Code');
+}
+function ladeAdminAnsicht(){
+  const container=document.getElementById('vorschlaege');
+  container.innerHTML="";
+  const daten=ladeVorschlaege();
+  daten.forEach((d,i)=>{
+    if(!d.status)d.status='pending';
+    if(d.status==='pending'){
+      const box=document.createElement('div');
+      box.className='vorschlag';
+      box.innerHTML=`<strong>Absender:</strong> ${d.name}<br><strong>Vorschlag:</strong> ${d.text}`;
+      if(d.bild){const img=document.createElement('img');img.src=d.bild;box.appendChild(img);}
+      box.innerHTML+=`<br><button onclick="akzeptieren(${i})">✔️ Akzeptieren</button><button onclick="ablehnen(${i})" style="margin-left:10px; background:#ff4444;">❌ Ablehnen</button>`;
+      container.appendChild(box);
+    }
+  });
+}
+function akzeptieren(i){
+  const v=ladeVorschlaege();
+  v[i].status="accepted";
+  speichereVorschlaege(v);
+  ladeAdminAnsicht();
+}
+function ablehnen(i){
+  const v=ladeVorschlaege();
+  v.splice(i,1);
+  speichereVorschlaege(v);
+  ladeAdminAnsicht();
+}
+function zeigeAkzeptierte(){
+  showPage('accepted');
+  const container=document.getElementById('acceptedVorschlaege');
+  container.innerHTML="";
+  const daten=ladeVorschlaege().filter(d=>d.status==='accepted');
+  daten.forEach((d,i)=>{
+    const box=document.createElement('div');
+    box.className='vorschlag';
+    box.innerHTML=`<strong>Absender:</strong> ${d.name}<br><strong>Vorschlag:</strong> ${d.text}`;
+    if(d.bild){const img=document.createElement('img'); img.src=d.bild; box.appendChild(img);}
+    box.innerHTML+=`<br><button onclick="loescheAkzeptiert(${i})" style="background:#ff4444;">🗑️ Löschen</button>`;
+    container.appendChild(box);
+  });
+}
+function loescheAkzeptiert(index){
+  let v=ladeVorschlaege();
+  let accepted=v.filter(d=>d.status==='accepted');
+  let toDelete=accepted[index];
+  v=v.filter(d=>d!==toDelete);
+  speichereVorschlaege(v);
+  zeigeAkzeptierte();
+}
+</script>
+</body>
+</html>
